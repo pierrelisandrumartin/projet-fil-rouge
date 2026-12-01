@@ -84,4 +84,14 @@ public class WorkController {
         return ResponseEntity.ok(imported);
     }
 
+    /**
+     * Admin : re-télécharge en local toutes les covers encore externes.
+     * À appeler une fois après ajout du download+storage.
+     */
+    @PostMapping("/resync-covers")
+    public ResponseEntity<java.util.Map<String, Integer>> resyncCovers(Authentication authentication) {
+        int updated = workImportService.resyncExternalCovers();
+        return ResponseEntity.ok(java.util.Map.of("updated", updated));
+    }
+
 }

@@ -212,6 +212,33 @@ public class WorkImportService {
         }
     }
 
+    // ── Resync : re-télécharge les covers encore externes ─────────────────
+
+    /**
+     * Pour chaque Work dont le coverUrl pointe encore vers un CDN externe
+     * (http/https), télécharge l'image et met à jour l'URL vers le chemin
+     * local servi par nginx. Retourne le nombre de works mis à jour.
+     */
+    @Transactional
+    public int resyncExternalCovers() {
+        List<Work> works = workRepository.findAll();
+        int updated = 0;
+        for (Work w : works) {
+            String current = w.getCoverUrl();
+            if (current == null || !current.startsWith("http")) continue;
+
+            String newUrl = coverStorageService.downloadAndStore(
+                    w.getSource(), w.getExternalId(), current);
+
+            if (newUrl != null && !newUrl.equals(current)) {
+                w.setCoverUrl(newUrl);
+                workRepository.save(w);
+                updated++;
+            }
+        }
+        return updated;
+    }
+
     // ── Shared ────────────────────────────────────────────────────────────
 
     private void createInitialProgress(User user, Work work) {
