@@ -37,19 +37,22 @@ public class WorkImportService {
     private final AuthorRepository authorRepository;
     private final CategoryRepository categoryRepository;
     private final ProgressRepository progressRepository;
+    private final CoverStorageService coverStorageService;
 
     public WorkImportService(JikanClient jikanClient,
                              MangaDexClient mangaDexClient,
                              WorkRepository workRepository,
                              AuthorRepository authorRepository,
                              CategoryRepository categoryRepository,
-                             ProgressRepository progressRepository) {
+                             ProgressRepository progressRepository,
+                             CoverStorageService coverStorageService) {
         this.jikanClient = jikanClient;
         this.mangaDexClient = mangaDexClient;
         this.workRepository = workRepository;
         this.authorRepository = authorRepository;
         this.categoryRepository = categoryRepository;
         this.progressRepository = progressRepository;
+        this.coverStorageService = coverStorageService;
     }
 
     // ── Jikan import ─────────────────────────────────────────────────────
@@ -82,12 +85,16 @@ public class WorkImportService {
         Author author = findOrCreateAuthor(extractJikanAuthorName(manga.getAuthors()));
         Category category = findOrCreateCategory(manga.getType());
 
+        String externalCoverUrl = extractJikanCoverUrl(manga);
+        String localCoverUrl = coverStorageService.downloadAndStore(
+                SOURCE_JIKAN, String.valueOf(manga.getMalId()), externalCoverUrl);
+
         Work work = new Work();
         work.setExternalId(String.valueOf(manga.getMalId()));
         work.setSource(SOURCE_JIKAN);
         work.setTitle(truncate(safe(manga.getTitle(), "Untitled"), 255));
         work.setSynopsis(safe(manga.getSynopsis(), "No synopsis available"));
-        work.setCoverUrl(extractJikanCoverUrl(manga));
+        work.setCoverUrl(localCoverUrl);
         work.setStatus(safe(manga.getStatus(), "Unknown"));
         work.setTotalVolumes(nullSafe(manga.getVolumes()));
         work.setTotalChapters(nullSafe(manga.getChapters()));
@@ -144,12 +151,16 @@ public class WorkImportService {
                 attrs != null ? attrs.getOriginalLanguage() : null);
         Category category = findOrCreateCategory(typeLabel);
 
+        String externalCoverUrl = extractMangaDexCoverUrl(manga);
+        String localCoverUrl = coverStorageService.downloadAndStore(
+                SOURCE_MANGADEX, manga.getId(), externalCoverUrl);
+
         Work work = new Work();
         work.setExternalId(manga.getId());
         work.setSource(SOURCE_MANGADEX);
         work.setTitle(title);
         work.setSynopsis(synopsis);
-        work.setCoverUrl(extractMangaDexCoverUrl(manga));
+        work.setCoverUrl(localCoverUrl);
         work.setStatus(status);
         work.setTotalVolumes(nullSafe(volumes));
         work.setTotalChapters(nullSafe(chapters));

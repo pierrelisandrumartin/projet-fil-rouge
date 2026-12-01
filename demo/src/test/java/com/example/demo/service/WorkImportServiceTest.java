@@ -1,6 +1,7 @@
 package com.example.demo.service;
 
 import com.example.demo.client.JikanClient;
+import com.example.demo.client.MangaDexClient;
 import com.example.demo.model.User;
 import com.example.demo.model.Work;
 import com.example.demo.repository.AuthorRepository;
@@ -27,10 +28,12 @@ import static org.mockito.Mockito.when;
 class WorkImportServiceTest {
 
     @Mock private JikanClient jikanClient;
+    @Mock private MangaDexClient mangaDexClient;
     @Mock private WorkRepository workRepository;
     @Mock private AuthorRepository authorRepository;
     @Mock private CategoryRepository categoryRepository;
     @Mock private ProgressRepository progressRepository;
+    @Mock private CoverStorageService coverStorageService;
 
     @InjectMocks
     private WorkImportService workImportService;
