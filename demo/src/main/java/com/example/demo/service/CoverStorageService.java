@@ -4,6 +4,9 @@ import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -45,7 +48,13 @@ public class CoverStorageService {
         factory.setReadTimeout(Duration.ofSeconds(15));
 
         this.httpClient = RestClient.builder()
-                .defaultHeader("User-Agent", "Mozilla/5.0 (Yomi/1.0)")
+                .defaultHeader("User-Agent",
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                                + "AppleWebKit/537.36 (KHTML, like Gecko) "
+                                + "Chrome/120.0.0.0 Safari/537.36")
+                .defaultHeader("Accept",
+                        "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
+                .defaultHeader("Accept-Language", "en-US,en;q=0.9")
                 .requestFactory(factory)
                 .build();
     }
@@ -73,14 +82,32 @@ public class CoverStorageService {
         Path target = storageRoot.resolve(filename);
 
         try {
-            byte[] bytes = httpClient.get()
+            ResponseEntity<byte[]> response = httpClient.get()
                     .uri(URI.create(externalUrl))
                     .retrieve()
-                    .body(byte[].class);
+                    .toEntity(byte[].class);
 
-            if (bytes == null || bytes.length < 100) {
-                log.warn("Downloaded cover empty/too small for {}-{}: {} bytes",
+            byte[] bytes = response.getBody();
+            MediaType contentType = response.getHeaders().getContentType();
+
+            // 1. Vérif Content-Type : refuse si ce n'est pas une image
+            if (contentType == null || !contentType.toString().startsWith("image/")) {
+                log.warn("Cover rejected for {}-{}: content-type is {} (expected image/*)",
+                        source, externalId, contentType);
+                return externalUrl;
+            }
+
+            // 2. Vérif taille minimale (évite les blobs vides ou erreurs)
+            if (bytes == null || bytes.length < 1000) {
+                log.warn("Cover rejected for {}-{}: too small ({} bytes)",
                         source, externalId, bytes == null ? 0 : bytes.length);
+                return externalUrl;
+            }
+
+            // 3. Vérif magic bytes : JPEG (FF D8), PNG (89 50 4E 47) ou WebP (RIFF...WEBP)
+            if (!isValidImageHeader(bytes)) {
+                log.warn("Cover rejected for {}-{}: not a valid image header",
+                        source, externalId);
                 return externalUrl;
             }
 
@@ -89,13 +116,35 @@ public class CoverStorageService {
                     StandardOpenOption.TRUNCATE_EXISTING,
                     StandardOpenOption.WRITE);
 
-            log.info("Cover saved: {} ({} bytes)", target.getFileName(), bytes.length);
+            log.info("Cover saved: {} ({} bytes, {})",
+                    target.getFileName(), bytes.length, contentType);
             return urlPrefix + "/" + filename;
         } catch (RestClientException | IOException e) {
             log.warn("Cover download failed for {}-{}: {}",
                     source, externalId, e.getMessage());
             return externalUrl;
         }
+    }
+
+    /**
+     * Vérifie les magic bytes pour confirmer que c'est bien une image.
+     */
+    private boolean isValidImageHeader(byte[] bytes) {
+        if (bytes.length < 12) return false;
+        // JPEG : FF D8 FF
+        if ((bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xD8 && (bytes[2] & 0xFF) == 0xFF) {
+            return true;
+        }
+        // PNG : 89 50 4E 47 0D 0A 1A 0A
+        if ((bytes[0] & 0xFF) == 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G') {
+            return true;
+        }
+        // WebP : RIFF....WEBP
+        if (bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F'
+                && bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P') {
+            return true;
+        }
+        return false;
     }
 
     /**

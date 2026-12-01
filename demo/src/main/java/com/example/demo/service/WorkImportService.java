@@ -17,6 +17,8 @@ import com.example.demo.repository.AuthorRepository;
 import com.example.demo.repository.CategoryRepository;
 import com.example.demo.repository.ProgressRepository;
 import com.example.demo.repository.WorkRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +28,8 @@ import java.util.Map;
 
 @Service
 public class WorkImportService {
+
+    private static final Logger log = LoggerFactory.getLogger(WorkImportService.class);
 
     private static final String SOURCE_JIKAN = "jikan";
     private static final String SOURCE_MANGADEX = "mangadex";
@@ -215,25 +219,32 @@ public class WorkImportService {
     // ── Resync : re-télécharge les covers encore externes ─────────────────
 
     /**
-     * Pour chaque Work dont le coverUrl pointe encore vers un CDN externe
-     * (http/https), télécharge l'image et met à jour l'URL vers le chemin
-     * local servi par nginx. Retourne le nombre de works mis à jour.
+     * Pour chaque Work MangaDex, re-fetch la cover depuis MangaDex et
+     * re-télécharge si on obtient une vraie image (rejette HTML challenge,
+     * data corrompue, etc.). Retourne le nombre de works mis à jour.
      */
     @Transactional
     public int resyncExternalCovers() {
         List<Work> works = workRepository.findAll();
         int updated = 0;
         for (Work w : works) {
-            String current = w.getCoverUrl();
-            if (current == null || !current.startsWith("http")) continue;
+            if (!SOURCE_MANGADEX.equals(w.getSource())) continue;
+            try {
+                MangaDexManga manga = mangaDexClient.getMangaById(w.getExternalId());
+                if (manga == null) continue;
 
-            String newUrl = coverStorageService.downloadAndStore(
-                    w.getSource(), w.getExternalId(), current);
+                String externalCoverUrl = extractMangaDexCoverUrl(manga);
+                String newUrl = coverStorageService.downloadAndStore(
+                        w.getSource(), w.getExternalId(), externalCoverUrl);
 
-            if (newUrl != null && !newUrl.equals(current)) {
-                w.setCoverUrl(newUrl);
-                workRepository.save(w);
-                updated++;
+                if (newUrl != null && !newUrl.equals(w.getCoverUrl())) {
+                    w.setCoverUrl(newUrl);
+                    workRepository.save(w);
+                    updated++;
+                }
+            } catch (Exception e) {
+                log.warn("Resync failed for work id={} ({}): {}",
+                        w.getId(), w.getTitle(), e.getMessage());
             }
         }
         return updated;
