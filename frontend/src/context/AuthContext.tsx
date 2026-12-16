@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
   login as apiLogin,
@@ -6,11 +6,13 @@ import {
   getToken,
   setToken,
   clearToken,
+  getCurrentUser,
 } from "../services/api";
-import type { LoginRequest, RegisterRequest } from "../types/api";
+import type { LoginRequest, RegisterRequest, UserResponse } from "../types/api";
 
 interface AuthContextValue {
   isAuthenticated: boolean;
+  user: UserResponse | null;
   login: (payload: LoginRequest) => Promise<void>;
   register: (payload: RegisterRequest) => Promise<void>;
   logout: () => void;
@@ -22,6 +24,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
     () => getToken() !== null,
   );
+  const [user, setUser] = useState<UserResponse | null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setUser(null);
+      return;
+    }
+    let cancelled = false;
+    getCurrentUser()
+      .then((u) => {
+        if (!cancelled) setUser(u);
+      })
+      .catch(() => {
+        if (!cancelled) setUser(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
 
   async function login(payload: LoginRequest) {
     const response = await apiLogin(payload);
@@ -38,9 +59,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   function logout() {
     clearToken();
     setIsAuthenticated(false);
+    setUser(null);
   }
 
-  const value: AuthContextValue = { isAuthenticated, login, register, logout };
+  const value: AuthContextValue = { isAuthenticated, user, login, register, logout };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

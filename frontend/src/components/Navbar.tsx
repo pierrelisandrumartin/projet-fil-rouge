@@ -23,13 +23,22 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 function Navbar({ drawerOpen = false, onCloseDrawer, libraryCount }: NavbarProps) {
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const navigate = useNavigate();
 
   function handleLogout() {
     logout();
     navigate("/login");
   }
+
+  function handleProfileClick() {
+    onCloseDrawer?.();
+    navigate("/profile");
+  }
+
+  const initial = (user?.username?.charAt(0) ?? "?").toUpperCase();
+  const displayName = user?.username ?? "…";
+  const displayEmail = user?.email ?? "";
 
   const content = (
     <>
@@ -96,37 +105,68 @@ function Navbar({ drawerOpen = false, onCloseDrawer, libraryCount }: NavbarProps
         style={{ borderColor: "var(--border)" }}
       >
         <div
-          className="flex items-center gap-3 p-2 rounded-xl"
-          style={{ background: "var(--surface-2)" }}
+          className="flex items-center gap-3 p-2.5 rounded-xl transition-colors duration-200"
+          style={{
+            background: "var(--surface-2)",
+            border: "1px solid var(--border)",
+          }}
         >
-          <div
-            className="w-9 h-9 rounded-full flex items-center justify-center text-white text-sm font-semibold"
-            style={{
-              background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
-            }}
-            aria-hidden="true"
+          {/* Avatar → profile */}
+          <button
+            onClick={handleProfileClick}
+            aria-label={`Open ${displayName}'s profile`}
+            className="relative shrink-0 transition-transform duration-200 hover:scale-105
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-full"
           >
-            P
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="text-[13px] text-white font-medium truncate">
-              Pierre
+            <div
+              className="w-10 h-10 rounded-full flex items-center justify-center text-white text-[15px] font-semibold"
+              style={{
+                background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
+                boxShadow: "0 2px 8px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.15)",
+              }}
+            >
+              {initial}
+            </div>
+            <span
+              className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full"
+              style={{
+                background: "#10b981",
+                boxShadow: "0 0 0 2px var(--surface-2), 0 0 6px rgba(16,185,129,.6)",
+              }}
+              aria-label="Online"
+            />
+          </button>
+
+          {/* Username + email → profile */}
+          <button
+            onClick={handleProfileClick}
+            className="flex-1 min-w-0 text-left group
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-md"
+          >
+            <div
+              className="text-[13px] text-white font-medium truncate transition-colors duration-200
+                         group-hover:text-[color:var(--accent)]"
+            >
+              {displayName}
             </div>
             <div
               className="text-[11px] truncate"
               style={{ color: "var(--text-mute)" }}
             >
-              Connected
+              {displayEmail}
             </div>
-          </div>
+          </button>
+
+          {/* Logout */}
           <button
             onClick={handleLogout}
             aria-label="Log out"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[15px] transition-colors duration-200"
+            className="shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-[15px] transition-all duration-200
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
             style={{ color: "var(--text-mute)" }}
             onMouseEnter={(e) => {
               e.currentTarget.style.color = "#FCA5A5";
-              e.currentTarget.style.background = "rgba(239,68,68,.1)";
+              e.currentTarget.style.background = "rgba(239,68,68,.12)";
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.color = "var(--text-mute)";
