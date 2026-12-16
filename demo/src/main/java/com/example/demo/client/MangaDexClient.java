@@ -4,11 +4,16 @@ import com.example.demo.dto.mangadex.MangaDexManga;
 import com.example.demo.dto.mangadex.MangaDexMangaResponse;
 import com.example.demo.dto.mangadex.MangaDexSearchResponse;
 import com.example.demo.exception.ExternalApiUnavailableException;
+import com.fasterxml.jackson.databind.JsonNode;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.util.Iterator;
+
+@Slf4j
 @Component
 public class MangaDexClient {
 
@@ -51,6 +56,49 @@ public class MangaDexClient {
         } catch (RestClientException e) {
             throw new ExternalApiUnavailableException(
                     "MangaDex API is currently unavailable (trending)", e);
+        }
+    }
+
+    /**
+     * Récupère le numéro du dernier chapitre publié (toute langue confondue).
+     * Retourne 0 si inconnu ou en cas d'erreur réseau — comportement sûr :
+     * un total à 0 désactive naturellement le cap côté validation.
+     */
+    public int getLatestChapterNumber(String mangaId) {
+        try {
+            JsonNode response = mangaDexRestClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/manga/{id}/aggregate")
+                            .build(mangaId))
+                    .retrieve()
+                    .body(JsonNode.class);
+
+            if (response == null || !response.has("volumes")) {
+                return 0;
+            }
+
+            double max = 0.0;
+            JsonNode volumes = response.get("volumes");
+            Iterator<JsonNode> volIter = volumes.elements();
+            while (volIter.hasNext()) {
+                JsonNode chapters = volIter.next().get("chapters");
+                if (chapters == null) continue;
+                Iterator<JsonNode> chapIter = chapters.elements();
+                while (chapIter.hasNext()) {
+                    JsonNode chapterField = chapIter.next().get("chapter");
+                    if (chapterField == null || chapterField.isNull()) continue;
+                    try {
+                        double n = Double.parseDouble(chapterField.asText());
+                        if (n > max) max = n;
+                    } catch (NumberFormatException ignore) {
+                        // chapitres non numériques (ex: "Oneshot") → ignorés
+                    }
+                }
+            }
+            return (int) Math.floor(max);
+        } catch (RestClientException e) {
+            log.warn("MangaDex aggregate unavailable for {}: {}", mangaId, e.getMessage());
+            return 0;
         }
     }
 

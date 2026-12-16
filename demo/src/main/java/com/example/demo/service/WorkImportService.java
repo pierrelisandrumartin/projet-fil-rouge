@@ -159,6 +159,14 @@ public class WorkImportService {
         String localCoverUrl = coverStorageService.downloadAndStore(
                 SOURCE_MANGADEX, manga.getId(), externalCoverUrl);
 
+        // Si MangaDex ne publie pas lastChapter (fréquent pour les ongoing),
+        // on va interroger l'endpoint aggregate pour récupérer le dernier
+        // chapitre publié. Comme ça les ongoing ont aussi un cap réaliste.
+        int totalChapters = nullSafe(chapters);
+        if (totalChapters == 0) {
+            totalChapters = mangaDexClient.getLatestChapterNumber(manga.getId());
+        }
+
         Work work = new Work();
         work.setExternalId(manga.getId());
         work.setSource(SOURCE_MANGADEX);
@@ -167,7 +175,7 @@ public class WorkImportService {
         work.setCoverUrl(localCoverUrl);
         work.setStatus(status);
         work.setTotalVolumes(nullSafe(volumes));
-        work.setTotalChapters(nullSafe(chapters));
+        work.setTotalChapters(totalChapters);
         work.setAuthor(author);
         work.setCategory(category);
         work.setCreatedAt(LocalDateTime.now());
@@ -244,6 +252,35 @@ public class WorkImportService {
                 }
             } catch (Exception e) {
                 log.warn("Resync failed for work id={} ({}): {}",
+                        w.getId(), w.getTitle(), e.getMessage());
+            }
+        }
+        return updated;
+    }
+
+    /**
+     * Pour chaque Work MangaDex, re-fetch le dernier chapitre publié via
+     * l'endpoint aggregate. Utile pour les œuvres en cours qui sortent de
+     * nouveaux chapitres régulièrement. Ne met à jour que si le nouveau
+     * total est plus grand (on ne régresse jamais le cap).
+     */
+    @Transactional
+    public int resyncChapterCounts() {
+        List<Work> works = workRepository.findAll();
+        int updated = 0;
+        for (Work w : works) {
+            if (!SOURCE_MANGADEX.equals(w.getSource())) continue;
+            try {
+                int latest = mangaDexClient.getLatestChapterNumber(w.getExternalId());
+                if (latest > w.getTotalChapters()) {
+                    log.info("Updating totalChapters for '{}' ({}→{})",
+                            w.getTitle(), w.getTotalChapters(), latest);
+                    w.setTotalChapters(latest);
+                    workRepository.save(w);
+                    updated++;
+                }
+            } catch (Exception e) {
+                log.warn("Chapter resync failed for work id={} ({}): {}",
                         w.getId(), w.getTitle(), e.getMessage());
             }
         }

@@ -94,4 +94,14 @@ public class WorkController {
         return ResponseEntity.ok(java.util.Map.of("updated", updated));
     }
 
+    /**
+     * Admin : re-fetch le dernier chapitre publié pour chaque Work MangaDex.
+     * Utile pour tenir à jour le cap des œuvres en cours.
+     */
+    @PostMapping("/resync-chapters")
+    public ResponseEntity<java.util.Map<String, Integer>> resyncChapters(Authentication authentication) {
+        int updated = workImportService.resyncChapterCounts();
+        return ResponseEntity.ok(java.util.Map.of("updated", updated));
+    }
+
 }

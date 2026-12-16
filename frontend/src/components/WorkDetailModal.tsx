@@ -253,6 +253,15 @@ function LibraryControls({
             {item.currentChapter}{" "}
             <span style={{ color: "var(--text-mute)" }}>
               / {totalChap ?? "?"}
+              {item.status === "ongoing" && totalChap !== null && (
+                <span
+                  title="Latest released chapter — more coming"
+                  className="ml-0.5"
+                  style={{ color: "var(--accent)" }}
+                >
+                  +
+                </span>
+              )}
             </span>
           </div>
         </div>
