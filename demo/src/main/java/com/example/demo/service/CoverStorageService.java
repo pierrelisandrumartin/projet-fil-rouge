@@ -47,14 +47,11 @@ public class CoverStorageService {
         factory.setConnectTimeout(Duration.ofSeconds(5));
         factory.setReadTimeout(Duration.ofSeconds(15));
 
+        // MangaDex bloque les UA type navigateur (Mozilla/Chrome) : contre-intuitif,
+        // mais ils détectent les scrapers qui se font passer pour des browsers.
+        // Un UA neutre type "serveur" passe sans challenge anti-bot.
         this.httpClient = RestClient.builder()
-                .defaultHeader("User-Agent",
-                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                                + "AppleWebKit/537.36 (KHTML, like Gecko) "
-                                + "Chrome/120.0.0.0 Safari/537.36")
-                .defaultHeader("Accept",
-                        "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
-                .defaultHeader("Accept-Language", "en-US,en;q=0.9")
+                .defaultHeader("User-Agent", "Yomi/1.0")
                 .requestFactory(factory)
                 .build();
     }

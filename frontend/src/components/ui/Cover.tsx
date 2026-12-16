@@ -18,13 +18,7 @@ function Cover({
   const hue = hashHue(title);
   const [failed, setFailed] = useState(false);
 
-  // Proxy MangaDex covers through our nginx to bypass anti-hotlinking (403)
-  const proxiedSrc = src?.replace(
-    "https://uploads.mangadex.org/covers/",
-    "/md-covers/",
-  );
-
-  const showProcedural = !proxiedSrc || failed;
+  const showProcedural = !src || failed;
 
   return (
     <div
@@ -35,7 +29,7 @@ function Cover({
         <ProceduralCover title={title} hue={hue} />
       ) : (
         <img
-          src={proxiedSrc!}
+          src={src!}
           alt={`${title} cover`}
           loading="lazy"
           referrerPolicy="no-referrer"
