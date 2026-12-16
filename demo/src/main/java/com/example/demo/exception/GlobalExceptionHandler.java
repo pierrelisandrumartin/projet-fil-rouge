@@ -70,6 +70,23 @@ public class GlobalExceptionHandler {
                 return new ResponseEntity<>(errorResponse, HttpStatus.BAD_REQUEST);
         }
 
+        @ExceptionHandler(BadRequestException.class)
+        public ResponseEntity<ErrorResponse> handleBadRequest(
+                        BadRequestException ex,
+                        WebRequest request) {
+
+                log.warn("Bad request on path {}: {}", request.getDescription(false), ex.getMessage());
+
+                ErrorResponse errorResponse = new ErrorResponse(
+                                HttpStatus.BAD_REQUEST.value(),
+                                ex.getMessage(),
+                                "Bad Request",
+                                LocalDateTime.now(),
+                                request.getDescription(false).replace("uri=", ""));
+
+                return new ResponseEntity<>(errorResponse, HttpStatus.BAD_REQUEST);
+        }
+
         @ExceptionHandler(ExternalApiUnavailableException.class)
 public ResponseEntity<ErrorResponse> handleExternalApiUnavailable(
         ExternalApiUnavailableException ex,

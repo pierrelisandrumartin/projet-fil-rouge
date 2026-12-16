@@ -2,6 +2,7 @@ package com.example.demo.service;
 
 import com.example.demo.dto.LibraryItem;
 import com.example.demo.dto.ProgressUpdateRequest;
+import com.example.demo.exception.BadRequestException;
 import com.example.demo.exception.ForbiddenException;
 import com.example.demo.model.Progress;
 import com.example.demo.model.User;
@@ -74,6 +75,21 @@ public class ProgressService {
             log.warn("User {} tried to modify progress {} that doesn't belong to them",
                     currentUser.getId(), id);
             throw new ForbiddenException();
+        }
+
+        // Cap check : currentChapter/Volume ne doivent pas dépasser le total connu.
+        // Un total à 0 signifie "inconnu" (souvent le cas pour les œuvres en cours),
+        // on ne valide pas dans ce cas.
+        Work work = existing.getWork();
+        if (work.getTotalChapters() > 0 && request.getCurrentChapter() > work.getTotalChapters()) {
+            throw new BadRequestException(
+                    "currentChapter (" + request.getCurrentChapter() + ") cannot exceed totalChapters ("
+                            + work.getTotalChapters() + ")");
+        }
+        if (work.getTotalVolumes() > 0 && request.getCurrentVolume() > work.getTotalVolumes()) {
+            throw new BadRequestException(
+                    "currentVolume (" + request.getCurrentVolume() + ") cannot exceed totalVolumes ("
+                            + work.getTotalVolumes() + ")");
         }
 
         existing.setCurrentVolume(request.getCurrentVolume());

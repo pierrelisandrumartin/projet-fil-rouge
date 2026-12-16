@@ -66,7 +66,10 @@ function MyListPage({ onOpenDrawer }: MyListPageProps) {
     field: "currentVolume" | "currentChapter",
     newValue: number,
   ) {
-    const cap = field === "currentChapter" ? 9999 : 999;
+    // Respecte le total connu de l'œuvre ; 0 signifie "inconnu" (série en cours),
+    // on retombe alors sur une borne haute générique.
+    const total = field === "currentChapter" ? item.totalChapters : item.totalVolumes;
+    const cap = total > 0 ? total : field === "currentChapter" ? 9999 : 999;
     const clamped = Math.max(0, Math.min(cap, newValue));
     if (clamped === item[field]) return;
 
