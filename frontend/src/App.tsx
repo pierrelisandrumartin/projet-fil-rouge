@@ -64,9 +64,18 @@ function AppLayout() {
       <main className="md:pl-[240px] relative">
         <div className="px-4 md:px-8 pb-24 md:pb-12 max-w-[1600px] mx-auto">
           <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/mylist" element={<MyListPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
+            <Route
+              path="/"
+              element={<Home onOpenDrawer={() => setDrawerOpen(true)} />}
+            />
+            <Route
+              path="/mylist"
+              element={<MyListPage onOpenDrawer={() => setDrawerOpen(true)} />}
+            />
+            <Route
+              path="/profile"
+              element={<ProfilePage onOpenDrawer={() => setDrawerOpen(true)} />}
+            />
           </Routes>
         </div>
       </main>

@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { Icon } from "./ui/Icon";
+import { useAuth } from "../context/AuthContext";
 
 interface BottomNavProps {
   libraryCount?: number;
@@ -19,6 +20,9 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 function BottomNav({ libraryCount }: BottomNavProps) {
+  const { user } = useAuth();
+  const initial = (user?.username?.charAt(0) ?? "").toUpperCase();
+
   return (
     <nav
       className="md:hidden fixed inset-x-0 bottom-0 z-30 px-2 pb-2 pt-1.5"
@@ -53,10 +57,29 @@ function BottomNav({ libraryCount }: BottomNavProps) {
                     />
                   )}
                   <span
-                    className="text-[20px] relative"
+                    className="text-[20px] relative flex items-center justify-center"
                     style={{ color: isActive ? "white" : "var(--text-mute)" }}
                   >
-                    <IconC />
+                    {item.to === "/profile" && initial ? (
+                      <span
+                        className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold text-white"
+                        style={{
+                          background: isActive
+                            ? "linear-gradient(135deg, var(--accent), var(--accent-2))"
+                            : "var(--surface-2)",
+                          border: isActive
+                            ? "none"
+                            : "1px solid var(--border)",
+                          boxShadow: isActive
+                            ? "0 2px 6px rgba(0,0,0,.2)"
+                            : "none",
+                        }}
+                      >
+                        {initial}
+                      </span>
+                    ) : (
+                      <IconC />
+                    )}
                     {item.to === "/mylist" &&
                       libraryCount !== undefined &&
                       libraryCount > 0 && (
