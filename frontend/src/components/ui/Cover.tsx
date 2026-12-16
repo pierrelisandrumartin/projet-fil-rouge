@@ -18,7 +18,14 @@ function Cover({
   const hue = hashHue(title);
   const [failed, setFailed] = useState(false);
 
-  const showProcedural = !src || failed;
+  // Les URLs MangaDex directes (résultats trending/search) passent par le
+  // proxy nginx /md-covers/ qui envoie un UA neutre côté serveur.
+  // Les URLs locales (/covers/...) téléchargées à l'import sont servies telles quelles.
+  const proxiedSrc = src?.startsWith("https://uploads.mangadex.org/covers/")
+    ? src.replace("https://uploads.mangadex.org/covers/", "/md-covers/")
+    : src;
+
+  const showProcedural = !proxiedSrc || failed;
 
   return (
     <div
@@ -29,10 +36,9 @@ function Cover({
         <ProceduralCover title={title} hue={hue} />
       ) : (
         <img
-          src={src!}
+          src={proxiedSrc!}
           alt={`${title} cover`}
           loading="lazy"
-          referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
           className="absolute inset-0 w-full h-full object-cover"
         />
