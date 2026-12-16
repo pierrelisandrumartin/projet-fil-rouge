@@ -19,13 +19,10 @@ import java.util.Iterator;
 public class MangaDexClient {
 
     private final RestClient mangaDexRestClient;
-    private final ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public MangaDexClient(
-            @Qualifier("mangaDexRestClient") RestClient mangaDexRestClient,
-            ObjectMapper objectMapper) {
+    public MangaDexClient(@Qualifier("mangaDexRestClient") RestClient mangaDexRestClient) {
         this.mangaDexRestClient = mangaDexRestClient;
-        this.objectMapper = objectMapper;
     }
 
     public MangaDexSearchResponse searchManga(String query) {
