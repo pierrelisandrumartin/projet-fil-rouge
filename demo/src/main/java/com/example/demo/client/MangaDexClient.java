@@ -5,6 +5,7 @@ import com.example.demo.dto.mangadex.MangaDexMangaResponse;
 import com.example.demo.dto.mangadex.MangaDexSearchResponse;
 import com.example.demo.exception.ExternalApiUnavailableException;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
@@ -18,9 +19,13 @@ import java.util.Iterator;
 public class MangaDexClient {
 
     private final RestClient mangaDexRestClient;
+    private final ObjectMapper objectMapper;
 
-    public MangaDexClient(@Qualifier("mangaDexRestClient") RestClient mangaDexRestClient) {
+    public MangaDexClient(
+            @Qualifier("mangaDexRestClient") RestClient mangaDexRestClient,
+            ObjectMapper objectMapper) {
         this.mangaDexRestClient = mangaDexRestClient;
+        this.objectMapper = objectMapper;
     }
 
     public MangaDexSearchResponse searchManga(String query) {
@@ -66,16 +71,17 @@ public class MangaDexClient {
      */
     public int getLatestChapterNumber(String mangaId) {
         try {
-            JsonNode response = mangaDexRestClient.get()
+            String json = mangaDexRestClient.get()
                     .uri(uriBuilder -> uriBuilder
                             .path("/manga/{id}/aggregate")
                             .build(mangaId))
                     .retrieve()
-                    .body(JsonNode.class);
+                    .body(String.class);
 
-            if (response == null || !response.has("volumes")) {
-                return 0;
-            }
+            if (json == null || json.isEmpty()) return 0;
+            JsonNode response = objectMapper.readTree(json);
+
+            if (!response.has("volumes")) return 0;
 
             double max = 0.0;
             JsonNode volumes = response.get("volumes");
@@ -98,6 +104,9 @@ public class MangaDexClient {
             return (int) Math.floor(max);
         } catch (RestClientException e) {
             log.warn("MangaDex aggregate unavailable for {}: {}", mangaId, e.getMessage());
+            return 0;
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            log.warn("MangaDex aggregate JSON invalid for {}: {}", mangaId, e.getMessage());
             return 0;
         }
     }
